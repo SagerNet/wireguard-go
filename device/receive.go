@@ -416,6 +416,7 @@ func (device *Device) RoutineHandshake(id int) {
 			// update endpoint
 			peer.SetEndpointFromPacket(elem.packetMeta.Endpoint)
 
+			device.config.metrics.HandshakeInitiatorCompleted.Add(1)
 			peer.timersSessionDerived()
 			peer.timersHandshakeComplete()
 			peer.SendPriorityMessage()
@@ -483,6 +484,7 @@ func (peer *Peer) processInboundContainer(elemsContainer *QueueInboundElementsCo
 
 		if peer.ReceivedWithKeypair(elem.keypair) {
 			current = elem.keypair
+			peer.device.config.metrics.HandshakeResponderCompleted.Add(1)
 			peer.SetEndpointFromPacket(elem.packetMeta.Endpoint)
 			peer.timersHandshakeComplete()
 			peer.SendPriorityMessage()
