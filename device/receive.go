@@ -414,7 +414,11 @@ func (device *Device) RoutineHandshake(id int) {
 			// update endpoint
 			peer.SetEndpointFromPacket(elem.packetMeta.Endpoint)
 
-			device.config.metrics.HandshakeInitiatorCompleted.Add(1)
+			if msg.HasKEM {
+				device.config.metrics.HandshakeHybridInitiatorCompleted.Add(1)
+			} else {
+				device.config.metrics.HandshakeInitiatorCompleted.Add(1)
+			}
 			peer.timersSessionDerived()
 			peer.timersHandshakeComplete()
 			peer.SendPriorityMessage()
@@ -483,7 +487,11 @@ func (peer *Peer) processInboundContainer(elemsContainer *QueueInboundElementsCo
 
 		if peer.ReceivedWithKeypair(elem.keypair) {
 			current = elem.keypair
-			peer.device.config.metrics.HandshakeResponderCompleted.Add(1)
+			if elem.keypair.isHybrid {
+				peer.device.config.metrics.HandshakeHybridResponderCompleted.Add(1)
+			} else {
+				peer.device.config.metrics.HandshakeResponderCompleted.Add(1)
+			}
 			peer.SetEndpointFromPacket(elem.packetMeta.Endpoint)
 			peer.timersHandshakeComplete()
 			peer.SendPriorityMessage()

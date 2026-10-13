@@ -222,9 +222,17 @@ func (peer *Peer) SendHandshakeInitiation(isRetry bool) error {
 	peer.timersAnyAuthenticatedPacketSent()
 
 	if isRetry {
-		peer.device.config.metrics.MessageInitiationTXAttemptRetry.Add(1)
+		if msg.HasKEM {
+			peer.device.config.metrics.MessageHybridInitiationTXAttemptRetry.Add(1)
+		} else {
+			peer.device.config.metrics.MessageInitiationTXAttemptRetry.Add(1)
+		}
 	} else {
-		peer.device.config.metrics.MessageInitiationTXAttemptInitial.Add(1)
+		if msg.HasKEM {
+			peer.device.config.metrics.MessageHybridInitiationTXAttemptInitial.Add(1)
+		} else {
+			peer.device.config.metrics.MessageInitiationTXAttemptInitial.Add(1)
+		}
 	}
 	peer.timers.handshakeInitiations.Add(1)
 	if len(candidates) == 0 {
@@ -276,7 +284,11 @@ func (peer *Peer) SendHandshakeResponse(endpoint conn.Endpoint) error {
 	peer.timersAnyAuthenticatedPacketTraversal()
 	peer.timersAnyAuthenticatedPacketSent()
 
-	peer.device.config.metrics.MessageResponseTXAttempt.Add(1)
+	if response.HasKEM {
+		peer.device.config.metrics.MessageHybridResponseTXAttempt.Add(1)
+	} else {
+		peer.device.config.metrics.MessageResponseTXAttempt.Add(1)
+	}
 	// TODO: allocation could be avoided
 	err = peer.sendBuffersTo([][]byte{buf}, endpoint)
 	if err != nil {
