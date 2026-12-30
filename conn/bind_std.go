@@ -201,20 +201,20 @@ again:
 	v4conn, v4port, err := listenNet(s.externalControl, "udp4", port)
 	if err == nil {
 		port = v4port
-	} else if !errors.Is(err, syscall.EAFNOSUPPORT) {
+	} else if !isFamilyUnavailable(err) {
 		return nil, 0, err
 	}
 
 	// Listen on the same port as we're using for ipv4.
 	v6conn, v6port, err := listenNet(s.externalControl, "udp6", port)
-	if uport == 0 && errors.Is(err, syscall.EADDRINUSE) && tries < 100 {
+	if uport == 0 && errors.Is(err, errAddrInUse) && tries < 100 {
 		v4conn.Close()
 		tries++
 		goto again
 	}
 	if err == nil {
 		port = v6port
-	} else if !errors.Is(err, syscall.EAFNOSUPPORT) {
+	} else if !isFamilyUnavailable(err) {
 		v4conn.Close()
 		return nil, 0, err
 	}
@@ -268,7 +268,7 @@ again:
 		s.ipv6 = v6conn
 	}
 	if len(fns) == 0 {
-		return nil, 0, syscall.EAFNOSUPPORT
+		return nil, 0, err
 	}
 	if s.egressProvider != nil {
 		s.egressProvider.SetEgressPort(uint16(port))
