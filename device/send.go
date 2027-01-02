@@ -171,6 +171,8 @@ func (peer *Peer) SendPriorityMessage() {
 	}
 }
 
+const handshakeInitiationsBeforeDiscovery = 2
+
 func (peer *Peer) SendHandshakeInitiation(isRetry bool) error {
 	if !isRetry {
 		peer.timers.handshakeAttempts.Store(0)
@@ -193,7 +195,15 @@ func (peer *Peer) SendHandshakeInitiation(isRetry bool) error {
 
 	peer.device.log.Verbosef("%v - Sending handshake initiation", peer)
 
-	candidates := peer.resolveEndpoints()
+	peer.endpoint.Lock()
+	discover := peer.endpoint.val == nil
+	peer.endpoint.Unlock()
+	discover = discover || peer.timers.handshakeInitiations.Load() >= handshakeInitiationsBeforeDiscovery
+
+	var candidates []conn.Endpoint
+	if discover {
+		candidates = peer.resolveEndpoints()
+	}
 
 	msg, err := peer.device.CreateMessageInitiation(peer)
 	if err != nil {
@@ -209,10 +219,15 @@ func (peer *Peer) SendHandshakeInitiation(isRetry bool) error {
 	peer.timersAnyAuthenticatedPacketTraversal()
 	peer.timersAnyAuthenticatedPacketSent()
 
+	peer.timers.handshakeInitiations.Add(1)
+	if len(candidates) == 0 {
+		err = peer.SendBuffers([][]byte{buf})
+		if err != nil && !discover {
+			candidates = peer.resolveEndpoints()
+		}
+	}
 	if len(candidates) > 0 {
 		err = peer.sendHandshakeBuffers([][]byte{buf}, candidates)
-	} else {
-		err = peer.SendBuffers([][]byte{buf})
 	}
 	if err != nil {
 		peer.device.log.Errorf("%v - Failed to send handshake initiation: %v", peer, err)
@@ -222,7 +237,7 @@ func (peer *Peer) SendHandshakeInitiation(isRetry bool) error {
 	return err
 }
 
-func (peer *Peer) SendHandshakeResponse() error {
+func (peer *Peer) SendHandshakeResponse(endpoint conn.Endpoint) error {
 	peer.handshake.mutex.Lock()
 	peer.handshake.lastSentHandshake = time.Now()
 	peer.handshake.mutex.Unlock()
@@ -251,7 +266,7 @@ func (peer *Peer) SendHandshakeResponse() error {
 	peer.timersAnyAuthenticatedPacketSent()
 
 	// TODO: allocation could be avoided
-	err = peer.SendBuffers([][]byte{buf})
+	err = peer.sendBuffersTo([][]byte{buf}, endpoint)
 	if err != nil {
 		peer.device.log.Errorf("%v - Failed to send handshake response: %v", peer, err)
 	}

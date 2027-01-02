@@ -549,8 +549,8 @@ func (device *Device) ConsumeMessageResponse(msg *MessageResponse) *Peer {
 	ok := func() bool {
 		// lock handshake state
 
-		handshake.mutex.RLock()
-		defer handshake.mutex.RUnlock()
+		handshake.mutex.Lock()
+		defer handshake.mutex.Unlock()
 
 		if handshake.state != handshakeInitiationCreated {
 			return false
@@ -596,23 +596,19 @@ func (device *Device) ConsumeMessageResponse(msg *MessageResponse) *Peer {
 			return false
 		}
 		mixHash(&hash, &hash, msg.Empty[:])
+
+		// update handshake state
+
+		handshake.hash = hash
+		handshake.chainKey = chainKey
+		handshake.remoteIndex = msg.Sender
+		handshake.state = handshakeResponseConsumed
 		return true
 	}()
 
 	if !ok {
 		return nil
 	}
-
-	// update handshake state
-
-	handshake.mutex.Lock()
-
-	handshake.hash = hash
-	handshake.chainKey = chainKey
-	handshake.remoteIndex = msg.Sender
-	handshake.state = handshakeResponseConsumed
-
-	handshake.mutex.Unlock()
 
 	setZero(hash[:])
 	setZero(chainKey[:])

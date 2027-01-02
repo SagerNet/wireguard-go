@@ -387,7 +387,7 @@ func (device *Device) RoutineHandshake(id int) {
 			device.log.Verbosef("%v - Received handshake initiation", peer)
 			peer.rxBytes.Add(uint64(len(elem.packet)))
 
-			peer.SendHandshakeResponse()
+			peer.SendHandshakeResponse(elem.endpoint)
 
 		case MessageResponseType:
 
@@ -408,9 +408,6 @@ func (device *Device) RoutineHandshake(id int) {
 				goto skip
 			}
 
-			// update endpoint
-			peer.SetEndpointFromPacket(elem.endpoint)
-
 			device.log.Verbosef("%v - Received handshake response", peer)
 			peer.rxBytes.Add(uint64(len(elem.packet)))
 
@@ -426,6 +423,9 @@ func (device *Device) RoutineHandshake(id int) {
 				device.log.Errorf("%v - Failed to derive keypair: %v", peer, err)
 				goto skip
 			}
+
+			// update endpoint
+			peer.SetEndpointFromPacket(elem.endpoint)
 
 			peer.timersSessionDerived()
 			peer.timersHandshakeComplete()
@@ -481,7 +481,8 @@ func (peer *Peer) processInboundContainer(elemsContainer *QueueInboundElementsCo
 	elemsContainer.filling.Wait()
 	elems := elemsContainer.elems
 
-	validTailPacket := -1
+	current := peer.keypairs.Current()
+	currentTailPacket := -1
 	dataPacketReceived := false
 	rxBytesLen := uint64(0)
 	for i, elem := range elems {
@@ -494,8 +495,8 @@ func (peer *Peer) processInboundContainer(elemsContainer *QueueInboundElementsCo
 			continue
 		}
 
-		validTailPacket = i
 		if peer.ReceivedWithKeypair(elem.keypair) {
+			current = elem.keypair
 			peer.SetEndpointFromPacket(elem.endpoint)
 			peer.timersHandshakeComplete()
 			peer.SendPriorityMessage()
@@ -506,11 +507,17 @@ func (peer *Peer) processInboundContainer(elemsContainer *QueueInboundElementsCo
 		}
 		rxBytesLen += uint64(len(elem.packet) + MinMessageSize)
 
+		if elem.keypair == current {
+			currentTailPacket = i
+		}
+
 		if len(elem.packet) == 0 {
 			device.log.Verbosef("%v - Receiving keepalive packet", peer)
 			continue
 		}
-		dataPacketReceived = true
+		if elem.keypair == current {
+			dataPacketReceived = true
+		}
 
 		switch elem.packet[0] >> 4 {
 		case 4:
@@ -557,8 +564,8 @@ func (peer *Peer) processInboundContainer(elemsContainer *QueueInboundElementsCo
 	}
 
 	peer.rxBytes.Add(rxBytesLen)
-	if validTailPacket >= 0 {
-		peer.SetEndpointFromPacket(elems[validTailPacket].endpoint)
+	if currentTailPacket >= 0 {
+		peer.SetEndpointFromPacket(elems[currentTailPacket].endpoint)
 		peer.keepKeyFreshReceiving()
 		peer.timersAnyAuthenticatedPacketTraversal()
 		peer.timersAnyAuthenticatedPacketReceived()

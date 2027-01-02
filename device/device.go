@@ -595,11 +595,13 @@ func (device *Device) SetPriorityMessageOnEstablishmentFunc(f PeerPriorityMessag
 	device.priorityMsgFn.Store(&f)
 }
 
-// PeerEndpointResolverFunc is called on every handshake initiation to obtain the
-// candidate endpoints for a peer. The initiation is sent to the peer's current
-// endpoint and every candidate; the source of the first valid reply becomes the
-// current endpoint via roaming. When it fails, the candidates from its last
-// successful invocation for that peer are reused.
+// PeerEndpointResolverFunc is called to obtain the candidate endpoints for a
+// peer when a handshake initiation cannot rely on the peer's current endpoint:
+// the peer has none, sending to it failed, or it left the initiation and its
+// first retry unanswered. The initiation is then sent to the current endpoint
+// and every candidate; the source of the first valid reply becomes the current
+// endpoint. When it fails, the candidates from its last successful invocation
+// for that peer are reused.
 //
 // It is called from the goroutine initiating the handshake, which blocks until
 // it returns, including when the initiation originates from within [Device.IpcSet].

@@ -57,6 +57,7 @@ type Peer struct {
 		zeroKeyMaterial         *Timer
 		persistentKeepalive     *Timer
 		handshakeAttempts       atomic.Uint32
+		handshakeInitiations    atomic.Uint32
 		needAnotherKeepalive    atomic.Bool
 		sentLastMinuteHandshake atomic.Bool
 	}
@@ -182,6 +183,21 @@ func (peer *Peer) SendBuffers(buffers [][]byte) error {
 	}
 	peer.endpoint.Unlock()
 
+	return peer.sendBuffersLocked(buffers, endpoint)
+}
+
+func (peer *Peer) sendBuffersTo(buffers [][]byte, endpoint conn.Endpoint) error {
+	peer.device.net.RLock()
+	defer peer.device.net.RUnlock()
+
+	if peer.device.isClosed() {
+		return nil
+	}
+
+	return peer.sendBuffersLocked(buffers, endpoint)
+}
+
+func (peer *Peer) sendBuffersLocked(buffers [][]byte, endpoint conn.Endpoint) error {
 	err := peer.device.net.bind.Send(buffers, endpoint, MessageEncapsulatingTransportSize)
 	if err == nil {
 		var totalLen uint64

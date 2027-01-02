@@ -27,8 +27,8 @@ import (
 //  1. A peer without a configured endpoint completes a handshake purely from
 //     resolver candidates, converging on the live server even when a dead
 //     address is ordered first (fan-out racing, not first-address-only).
-//  2. After the server moves to a new port, the next handshake picks up the
-//     changed candidate list from the resolver and re-converges.
+//  2. After the server moves to a new port, the handshake retries pick up the
+//     changed candidate list from the resolver and re-converge.
 func TestEndpointResolver(t *testing.T) {
 	t.Parallel()
 	serverPrivate, serverPublic := generateTestKeyPair(t)
